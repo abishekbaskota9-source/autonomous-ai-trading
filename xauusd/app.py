@@ -17,6 +17,42 @@ def dashboard():
     page = Path(__file__).parent / "dashboard" / "index.html"
     return page.read_text(encoding="utf-8")
 
+
+@app.get("/api/binance/context")
+def binance_context():
+    """Supplementary Binance crypto-market context; never used as an XAUUSD price feed."""
+    import json
+    from urllib.request import Request, urlopen
+    from urllib.error import URLError, HTTPError
+
+    base = "https://api.binance.com/api/v3/ticker/24hr"
+    output = {}
+    errors = {}
+    for symbol in ("BTCUSDT", "ETHUSDT"):
+        try:
+            request = Request(base + "?symbol=" + symbol, headers={"User-Agent": "XAUUSD-Signal-Terminal/1.0"})
+            with urlopen(request, timeout=5) as response:
+                item = json.loads(response.read().decode("utf-8"))
+            output[symbol] = {
+                "last_price": float(item["lastPrice"]),
+                "price_change_percent_24h": float(item["priceChangePercent"]),
+                "high_24h": float(item["highPrice"]),
+                "low_24h": float(item["lowPrice"]),
+                "quote_volume_24h": float(item["quoteVolume"]),
+                "close_time": int(item["closeTime"]),
+            }
+        except (HTTPError, URLError, TimeoutError, ValueError, KeyError) as exc:
+            errors[symbol] = str(exc)[:180]
+    return {
+        "provider": "Binance public market-data API",
+        "market_type": "crypto_spot_context",
+        "updated_at_utc": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+        "assets": output,
+        "errors": errors,
+        "xauusd_feed": False,
+        "note": "BTC/ETH data is supplementary context only and is not a gold price or an XAUUSD trading signal.",
+    }
+
 @app.get("/api/timeframes")
 def timeframes():
     return {"timeframes": list(TIMEFRAMES.keys()), "default": os.getenv("DEFAULT_TIMEFRAME", "M5")}
