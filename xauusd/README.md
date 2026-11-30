@@ -1,43 +1,38 @@
 # XAUUSD Live Signals
 
-A standalone, read-only XAUUSD signal terminal built on the existing autonomous-ai-trading repository. This implementation reads market data from a locally running MetaTrader 5 terminal and publishes analysis only. It never places, modifies, or closes orders.
+Read-only XAUUSD signal terminal using MetaTrader 5 market data and Neon PostgreSQL persistence.
 
 ## Features
 - MT5 bid/ask quote and OHLC candles
-- M1, M5, M15, M30, H1, H4 and D1 timeframes
+- M1, M5, M15, M30, H1, H4 and D1 analysis
 - EMA 20/50/200, RSI(14), MACD(12,26,9), Bollinger Bands and ATR(14)
-- Rule-based BUY / SELL / HOLD signal with entry reference, ATR-based stop and targets
-- FastAPI endpoints and a responsive dark dashboard
-- No hard-coded or simulated live prices; unavailable data is shown as disconnected
+- BUY / SELL / HOLD signal with ATR-derived SL and TP1/TP2/TP3
+- Persistent market ticks, candles, signals, status and audit schema in PostgreSQL
+- APIs: /api/health, /api/market, /api/signal, /api/signals/all, /api/signals/history, /api/database/health
+- No order placement, modification or closing
 
 ## Requirements
-- Windows 10/11 or Windows Server
-- MetaTrader 5 desktop terminal installed, logged in and connected to a broker demo/live account
+- Windows 10/11 or Windows Server with MetaTrader 5 desktop terminal installed and logged in
 - Python 3.11+
-- A broker symbol for gold (default XAUUSD; change MT5_SYMBOL if broker uses GOLD or XAUUSD.a)
+- Neon PostgreSQL DATABASE_URL
 
-## Run on the Windows machine that runs MT5
+## Setup on the Windows machine that runs MT5
 ```powershell
 cd xauusd
 py -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 Copy-Item .env.example .env
-uvicorn app:app --host 127.0.0.1 --port 8000
+# Edit .env: set DATABASE_URL and broker symbol if needed
+uvicorn app:app --host 0.0.0.0 --port 8000
 ```
-Open http://127.0.0.1:8000. Keep the terminal open and logged in. The MT5 Python package communicates with a local terminal; a Linux-only deployment cannot directly use this connector.
+Restrict inbound network access to trusted IPs and put HTTPS/authentication in front of any public endpoint. Never expose MT5 or database credentials to browser code.
 
-## Environment
-See `.env.example`. Do not commit broker passwords, API keys, or account credentials. The app does not need MT5 credentials when the desktop terminal is already logged in.
-
-## API
-- `GET /api/health`
-- `GET /api/market?timeframe=M5&bars=300`
-- `GET /api/signal?timeframe=M15`
-- `GET /api/timeframes`
+## Database
+Run the SQL in `schema.sql` against the Neon database named `xauusd`. The schema is also provisioned automatically in the linked Neon project. Connection string is available from Neon Console or the project owner.
 
 ## Signal methodology
-The first version is deterministic and transparent, not a machine-learning prediction. BUY requires EMA20 > EMA50 > EMA200, RSI between 50 and 70, and positive MACD histogram. SELL is the inverse with RSI between 30 and 50. Otherwise HOLD. ATR is used for illustrative risk levels. Signal confidence is a rule score, not a probability or win-rate estimate.
+BUY requires EMA20 > EMA50 > EMA200, RSI between 50 and 70, and positive MACD histogram. SELL is the inverse with RSI between 30 and 50. Otherwise HOLD. ATR is used for illustrative levels. Rule score is not a probability or win-rate estimate.
 
 ## Safety
-Read-only signals only. No order execution is implemented. Backtest and forward-test before relying on any signal. Trading leveraged CFDs/forex can cause substantial losses. Prices, spreads, contract sizes and symbol names are broker-specific.
+Signals are technical rule outputs, not financial advice. They must be independently backtested and forward-tested. Spread, contract size, broker symbol and execution conditions vary. Execution remains disabled in this build.
