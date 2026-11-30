@@ -67,7 +67,8 @@ def all_signals():
 
 @app.get("/api/signals/history")
 def signal_history(limit: int = Query(100, ge=1, le=500)):
-    return {"signals": recent_signals(limit), "count": len(recent_signals(limit))}
+    rows = recent_signals(limit)
+    return {"signals": rows, "count": len(rows)}
 
 @app.get("/api/database/health")
 def database_health():
